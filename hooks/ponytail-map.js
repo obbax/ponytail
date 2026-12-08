@@ -72,9 +72,23 @@ function namesIn(file, text) {
   return names;
 }
 
+// Optional `.ponytailignore` in the repo root: one directory/file prefix per line, `#` comments.
+// A regular file only (no symlink), first 64 KiB; any read error means no ignores.
+function readIgnore(root) {
+  try {
+    const p = path.join(root, '.ponytailignore');
+    if (!fs.lstatSync(p).isFile()) return [];
+    return fs.readFileSync(p, 'utf8').slice(0, 65536).split(/\r?\n/).map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('#'))
+      .map((l) => l.replace(/^(\.?\/)+/, '').replace(/\/+$/, '')).filter(Boolean);
+  } catch (e) { return []; }
+}
+
 function buildMap(root = process.cwd()) {
+  const ignored = readIgnore(root);
   const files = listFiles(root)
     .filter((f) => SAFE_PATH.test(f) && SRC.test(f) && !SKIP_DIR.test(f) && !SKIP_FILE.test(f))
+    .filter((f) => !ignored.some((p) => f === p || f.startsWith(p + '/')))
     .slice(0, MAX_FILES)
     .sort((a, b) => (SHARED.test(b) - SHARED.test(a)) || a.localeCompare(b));
   // One line per directory: names are enough to know something exists; grep finds the file.
