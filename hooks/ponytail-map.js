@@ -73,12 +73,13 @@ function namesIn(file, text) {
 }
 
 // Optional `.ponytailignore` in the repo root: one directory/file prefix per line, `#` comments.
-// A regular file only (no symlink), first 64 KiB; any read error means no ignores.
+// A regular file only (no symlink), at most 64 KiB (larger = ignored whole); any read error means no ignores.
 function readIgnore(root) {
   try {
     const p = path.join(root, '.ponytailignore');
-    if (!fs.lstatSync(p).isFile()) return [];
-    return fs.readFileSync(p, 'utf8').slice(0, 65536).split(/\r?\n/).map((l) => l.trim())
+    const st = fs.lstatSync(p);
+    if (!st.isFile() || st.size > 65536) return [];
+    return fs.readFileSync(p, 'utf8').split(/\r?\n/).map((l) => l.trim())
       .filter((l) => l && !l.startsWith('#'))
       .map((l) => l.replace(/^(\.?\/)+/, '').replace(/\/+$/, '')).filter(Boolean);
   } catch (e) { return []; }

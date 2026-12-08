@@ -43,3 +43,13 @@ fs.rmSync(dir, { recursive: true, force: true });
   assert.ok(!/inAudit\b/.test(after) && after.includes('inAuditor') && after.includes('inSrc'), after);
   fs.rmSync(d, { recursive: true, force: true });
 }
+
+// An oversized .ponytailignore is ignored whole (no truncated rule hiding the wrong folder).
+{
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ponytail-ignore-big-'));
+  fs.mkdirSync(path.join(d, 'src'));
+  fs.writeFileSync(path.join(d, 'src', 'z.js'), 'export const inSrc = 1\n');
+  fs.writeFileSync(path.join(d, '.ponytailignore'), '#'.repeat(70000) + '\nsrc\n');
+  assert.ok(buildMap(d).includes('inSrc'));
+  fs.rmSync(d, { recursive: true, force: true });
+}
