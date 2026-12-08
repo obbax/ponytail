@@ -28,3 +28,28 @@ assert.ok(!/NOTICE|asking|leaked|outside/.test(map), map);
 assert.ok(map.includes('src/: Foo, Bar, baz'), map);
 assert.ok(map.includes('self.helper'), map);
 fs.rmSync(dir, { recursive: true, force: true });
+
+// .ponytailignore: whole-directory prefixes are skipped; `auditor` is not `audit`; no file = unchanged.
+{
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ponytail-ignore-'));
+  for (const n of ['audit', 'auditor', 'src']) fs.mkdirSync(path.join(d, n));
+  fs.writeFileSync(path.join(d, 'audit', 'x.js'), 'export const inAudit = 1\n');
+  fs.writeFileSync(path.join(d, 'auditor', 'y.js'), 'export const inAuditor = 1\n');
+  fs.writeFileSync(path.join(d, 'src', 'z.js'), 'export const inSrc = 1\n');
+  const before = buildMap(d);
+  assert.ok(/inAudit\b/.test(before) && before.includes('inAuditor') && before.includes('inSrc'), before);
+  fs.writeFileSync(path.join(d, '.ponytailignore'), '# generated\n\r\n./audit/\n');
+  const after = buildMap(d);
+  assert.ok(!/inAudit\b/.test(after) && after.includes('inAuditor') && after.includes('inSrc'), after);
+  fs.rmSync(d, { recursive: true, force: true });
+}
+
+// An oversized .ponytailignore is ignored whole (no truncated rule hiding the wrong folder).
+{
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ponytail-ignore-big-'));
+  fs.mkdirSync(path.join(d, 'src'));
+  fs.writeFileSync(path.join(d, 'src', 'z.js'), 'export const inSrc = 1\n');
+  fs.writeFileSync(path.join(d, '.ponytailignore'), '#'.repeat(70000) + '\nsrc\n');
+  assert.ok(buildMap(d).includes('inSrc'));
+  fs.rmSync(d, { recursive: true, force: true });
+}
